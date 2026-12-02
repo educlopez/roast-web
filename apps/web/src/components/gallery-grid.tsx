@@ -4,64 +4,48 @@ import { Eye, Figma, Lock } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { type GalleryDesign, readGalleryDesigns } from "@/lib/gallery-designs";
+import { galleryCardId, galleryItemList } from "@/lib/gallery-schema";
 import { supabase } from "@/lib/supabase";
 import { IconBox } from "./icon-box";
 import { FigmaButton } from "./ui/figma-button";
 import { IconButton } from "./ui/icon-button";
 
-type Category = {
-  id: string;
-  name: string;
-  description: string | null;
-};
+type FetchState = "loading" | "error" | "success";
 
-type GalleryDesign = {
-  id: number;
-  title: string;
-  image_url: string;
-  url?: string | null;
-  preview_url?: string | null;
-  download_url?: string | null;
-  categoria?: string | null;
-  categoria_data?: Category | null;
-  subtitle?: string | null;
-  submission_id?: string | null;
-  [key: string]: unknown;
-};
-
-type FetchState = "idle" | "loading" | "error" | "success";
-
-export function GalleryGrid() {
-  const [designs, setDesigns] = useState<GalleryDesign[]>([]);
-  const [status, setStatus] = useState<FetchState>("idle");
+export function GalleryGrid({
+  initialDesigns,
+}: {
+  initialDesigns: GalleryDesign[] | null;
+}) {
+  const [fallbackDesigns, setFallbackDesigns] = useState<GalleryDesign[]>([]);
+  const [fallbackStatus, setFallbackStatus] = useState<FetchState>("loading");
+  const designs = initialDesigns ?? fallbackDesigns;
+  const status = initialDesigns === null ? fallbackStatus : "success";
 
   useEffect(() => {
-    async function fetchDesigns() {
-      setStatus("loading");
-      const { data, error } = await supabase
-        .from("designs")
-        .select(`
-          *,
-          categoria_data:categories!categoria (
-            id,
-            name,
-            description
-          )
-        `)
-        .order("created_at", { ascending: false });
+    if (initialDesigns !== null) {
+      return;
+    }
 
-      if (error) {
-        console.error("Error fetching gallery designs:", error);
-        setStatus("error");
+    const controller = new AbortController();
+    async function fetchDesigns() {
+      const data = await readGalleryDesigns(supabase, controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (data === null) {
+        setFallbackStatus("error");
         return;
       }
 
-      setDesigns(data ?? []);
-      setStatus("success");
+      setFallbackDesigns(data);
+      setFallbackStatus("success");
     }
 
-    fetchDesigns();
-  }, []);
+    void fetchDesigns();
+    return () => controller.abort();
+  }, [initialDesigns]);
 
   if (status === "loading") {
     return (
@@ -101,15 +85,25 @@ export function GalleryGrid() {
     );
   }
 
+  const itemList = galleryItemList(designs);
+
   return (
     <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      {itemList ? (
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD escapes any closing script tokens.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(itemList).replace(/</g, "\\u003c"),
+          }}
+          type="application/ld+json"
+        />
+      ) : null}
       {designs.map((design) => (
         <article
           className="flex flex-col overflow-hidden rounded-lg bg-light-background shadow-neutral-soft transition-shadow hover:shadow-neutral-soft-hover"
-          data-cursor-label={
-            design.subtitle || design.categoria_data?.name || undefined
-          }
+          data-cursor-label={design.categoria_data?.name}
           key={design.id}
+          id={galleryCardId(design.id)}
         >
           <div className="relative aspect-[16/10] overflow-hidden bg-light-background-secondary">
             <Image
@@ -126,11 +120,7 @@ export function GalleryGrid() {
                 <div className="flex flex-1 items-center gap-3">
                   <IconBox
                     size={24}
-                    type={
-                      design.subtitle ||
-                      design.categoria_data?.name ||
-                      undefined
-                    }
+                    type={design.categoria_data?.name}
                   />
                   <div className="flex-1">
                     <h3 className="font-semibold text-lg text-light-primary">
