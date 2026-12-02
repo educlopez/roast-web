@@ -1,5 +1,9 @@
+import { createClient } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import { GalleryGrid } from "@/components/gallery-grid";
+import { readGalleryDesigns } from "@/lib/gallery-designs";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Galería de Roasts",
@@ -24,7 +28,25 @@ export const metadata: Metadata = {
   },
 };
 
-export default function GalleryPage() {
+async function loadPublicGallery() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!(url && key)) {
+    return null;
+  }
+
+  const client = createClient(url, key, {
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: false,
+    },
+  });
+  return readGalleryDesigns(client, AbortSignal.timeout(2000));
+}
+
+export default async function GalleryPage() {
+  const designs = await loadPublicGallery();
   return (
     <main className="bg-light-background py-24">
       <section className="mx-auto flex max-w-7xl flex-col gap-12 px-4">
@@ -39,7 +61,7 @@ export default function GalleryPage() {
             serán de pago.
           </p>
         </header>
-        <GalleryGrid />
+        <GalleryGrid initialDesigns={designs} />
       </section>
     </main>
   );
