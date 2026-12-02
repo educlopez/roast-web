@@ -2,8 +2,14 @@ import { createClient } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import { GalleryGrid } from "@/components/gallery-grid";
 import { readGalleryDesigns } from "@/lib/gallery-designs";
+import { GALLERY_LAST_MODIFIED, galleryPageSchema } from "@/lib/gallery-schema";
 
 export const revalidate = 60;
+
+const updatedDate = new Intl.DateTimeFormat("es-ES", {
+  dateStyle: "long",
+  timeZone: "Europe/Madrid",
+}).format(new Date(GALLERY_LAST_MODIFIED));
 
 export const metadata: Metadata = {
   title: "Galería de Roasts",
@@ -47,8 +53,14 @@ async function loadPublicGallery() {
 
 export default async function GalleryPage() {
   const designs = await loadPublicGallery();
+  const schema = galleryPageSchema((designs?.length ?? 0) > 0);
   return (
     <main className="bg-light-background py-24">
+      <script
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: static collection metadata
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+        type="application/ld+json"
+      />
       <section className="mx-auto flex max-w-7xl flex-col gap-12 px-4">
         <header className="mx-auto flex max-w-3xl flex-col gap-4 text-center">
           <h1 className="font-semibold text-4xl text-light-primary md:text-5xl">
@@ -59,6 +71,10 @@ export default async function GalleryPage() {
             incluye su preview y nombre. La preview del proyecto siempre estará
             disponible de forma gratuita, mientras que los archivos de Figma
             serán de pago.
+          </p>
+          <p className="text-light-secondary text-sm">
+            Última actualización:{" "}
+            <time dateTime={GALLERY_LAST_MODIFIED}>{updatedDate}</time>
           </p>
         </header>
         <GalleryGrid initialDesigns={designs} />
