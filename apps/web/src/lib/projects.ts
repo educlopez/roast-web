@@ -71,13 +71,23 @@ export const FALLBACK_PROJECTS: Project[] = [
   },
 ];
 
+/** The origin of an https address, or null for anything else. */
+const originOf = (url: string): string | null => {
+  try {
+    const { origin, protocol } = new URL(url);
+    return protocol === "https:" ? origin : null;
+  } catch {
+    return null;
+  }
+};
+
 const isProject = (value: unknown): value is Project => {
   const item = value as Partial<Project> | null;
   return (
     typeof item?.name === "string" &&
     typeof item.note === "string" &&
     typeof item.url === "string" &&
-    item.url.startsWith("https://")
+    originOf(item.url) !== null
   );
 };
 
@@ -102,7 +112,7 @@ async function load(): Promise<Project[]> {
 /** Every project but this one. Never throws: the footer always has a list. */
 export async function getProjects(): Promise<Project[]> {
   try {
-    return (await load()).filter(({ url }) => url !== SELF);
+    return (await load()).filter(({ url }) => originOf(url) !== SELF);
   } catch {
     return FALLBACK_PROJECTS;
   }
