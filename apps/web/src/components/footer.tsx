@@ -3,8 +3,14 @@ import Link from "next/link";
 import { Avatar } from "./avatar";
 import { CardLink } from "./cardLink";
 import { FigmaFrame } from "./figma-frame";
+import { getProjects } from "@/lib/projects";
 
-export default function Footer() {
+/** Shown above as cards with a preview, so the list skips them. */
+const CARDS = new Set(["https://sparkbites.dev", "https://smoothui.dev"]);
+
+export default async function Footer() {
+  const projects = (await getProjects()).filter(({ url }) => !CARDS.has(url));
+
   return (
     <footer className="mb-10 px-4 pt-8 pb-12">
       <div className="relative mx-auto max-w-4xl">
@@ -38,6 +44,21 @@ export default function Footer() {
                 title="Micro"
               />
             </div>
+            <ul className="flex max-w-xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+              {projects.map(({ name, note, url }) => (
+                <li key={url}>
+                  <a
+                    className="text-light-secondary transition-colors hover:text-light-primary"
+                    href={url}
+                    rel="noopener"
+                    target="_blank"
+                    title={note}
+                  >
+                    {name}
+                  </a>
+                </li>
+              ))}
+            </ul>
             <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
               <a
                 className="group flex items-center gap-2 rounded-sm px-3 py-2 transition-all hover:bg-primary/10 hover:shadow-neutral-soft hover:backdrop-blur-sm"
