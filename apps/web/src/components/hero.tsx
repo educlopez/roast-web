@@ -191,8 +191,10 @@ export default function Hero() {
               ease: [0.25, 0.46, 0.45, 0.94],
             }}
           >
+            {/* A div, not a p: the comment inside has divs, and the browser
+                would close the paragraph early and break hydration. */}
             <Balancer
-              as="p"
+              as="div"
               className="text-base text-light-primary md:text-light-secondary"
             >
               Analizo tu proyecto y te propongo un rediseño visual que mejora tu

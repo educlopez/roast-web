@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { Popover } from "./ui/popover";
@@ -102,8 +102,14 @@ function getRandomEasterEgg(): (typeof easterEggMessages)[0] {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const [influencer] = useState(() => getRandomInfluencer());
-  const [easterEgg] = useState(() => getRandomEasterEgg());
+  // The server and the browser would draw different ones, so both start with
+  // the first and the browser picks at random once the page has loaded.
+  const [influencer, setInfluencer] = useState(techInfluencers[0]);
+  const [easterEgg, setEasterEgg] = useState(easterEggMessages[0]);
+  useEffect(() => {
+    setInfluencer(getRandomInfluencer());
+    setEasterEgg(getRandomEasterEgg());
+  }, []);
   const avatarUrl = useMemo(
     () => `https://unavatar.io/x/${influencer.username}`,
     [influencer.username]
